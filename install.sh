@@ -13,7 +13,7 @@ if [ "$(id -u)" -ne 0 ]; then
     exit 1
 fi
 
-echo "== Controller USB wakeup (wake PC from suspend via 8BitDo Ultimate 2 button) =="
+echo "== Controller USB wakeup (wake PC from suspend via 8BitDo Ultimate 2 USB activity) =="
 install -Dm644 "$REPO_DIR/etc/udev/rules.d/10-wakeup.rules" /etc/udev/rules.d/10-wakeup.rules
 install -Dm755 "$REPO_DIR/usr-local/bin/delay-suspend.sh" /usr/local/bin/delay-suspend.sh
 install -Dm644 "$REPO_DIR/etc/systemd/system/delay-suspend.service" /etc/systemd/system/delay-suspend.service

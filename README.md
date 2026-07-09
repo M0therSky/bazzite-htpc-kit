@@ -5,8 +5,9 @@ gaming PC running [Bazzite](https://bazzite.gg/)** (an immutable,
 SteamOS-like Linux distro built on Fedora Atomic). It captures a handful of
 system-level tweaks — udev rules and systemd services — that make the
 machine behave like a proper HTPC/console: waking from sleep when you press
-a button on the controller, and turning the TV on/off and switching its
-input automatically via HDMI-CEC when the PC sleeps, wakes, or shuts down.
+a button on the controller, suspending automatically when the controller is
+docked, and turning the TV on/off and switching its input automatically via
+HDMI-CEC when the PC sleeps, wakes, or shuts down.
 
 Since Bazzite is immutable (`/usr` is read-only and gets reset on a rebase
 or reinstall), these customizations don't survive a factory reset on their
@@ -23,8 +24,8 @@ own. This repo exists so they can be **reapplied with one command**
 - Controller: **8BitDo Ultimate 2**, connected by USB cable to a charging
   dock/cradle (vendor ID `2dc8`). Enumerates under different USB Product IDs
   depending on mode (`6013` generic HID, `310b` "Wireless Controller for PC"
-  w/ keyboard+mouse emulation) — this matters, see the dock-suspend section
-  below.
+  w/ keyboard+mouse emulation) — this is the signal "What's included" #4
+  below acts on.
 - OS: Bazzite (`bazzite-deck-gnome` image), ostree-based — **`/usr` is
   read-only**. Everything here installs into `/usr/local` (writable, symlinked
   to `/var/usrlocal`) and `/etc` instead. Image `bazzite-deck-gnome-43.20260420`,
@@ -34,9 +35,11 @@ own. This repo exists so they can be **reapplied with one command**
 
 ### 1. Controller wake-from-suspend
 `etc/udev/rules.d/10-wakeup.rules` enables `power/wakeup` on the USB bus the
-controller is on, so pressing a button on the controller wakes the PC from
-S3 sleep. `delay-suspend.service` waits 20s before actually suspending, so
-the controller has time to power down cleanly first (see
+controller is on, so any wake-capable USB activity from the controller
+wakes the PC from S3 sleep — a button press, or unplugging it from the
+dock (both generate bus activity; it's not specifically listening for a
+button press). `delay-suspend.service` waits 20s before actually
+suspending, so the controller has time to power down cleanly first (see
 [Long Play Tech's guide](https://longplaytech.com/posts/wake-bazzite-from-sleep-using-a-controller/),
 which this is based on).
 
@@ -62,35 +65,39 @@ and dynamically reads the physical address each time, which a naive
 `dp1-link-check.service` waits ~65s after boot (past the driver's own
 natural retry), and if the display still isn't linked at full resolution,
 fires **one** software hotplug retry via debugfs. Never loops or retries
-more than once — repeated retraining is what caused real problems during
-setup (see Known limitations).
+more than once — repeated retraining makes the dongle's link worse, not
+better.
+
+### 4. Controller dock-triggered auto-suspend
+`20-controller-dock-suspend.rules` matches the USB `add` event specific to
+`idProduct=6013` (the controller's docked/off state — `310b` is the
+undocked/active state and isn't matched at all). `controller-dock-suspend.sh`
+then suspends the PC, gated by two checks: a 120s post-boot grace period
+(so a controller already docked at boot doesn't trigger an immediate
+suspend), and a 5s debounce + re-check that it's still in the docked state
+before acting. Full background and validation evidence:
+[`docs/dock-suspend-investigation.md`](docs/dock-suspend-investigation.md).
 
 ## Known limitations (not fixed by this repo)
 
 - **The dongle sometimes needs a manual unplug/replug.** Both on cold boot
-  and after resume, the DP↔HDMI link (specifically the downstream HDMI 2.1
-  FRL negotiation between the dongle and the TV) can fail to (re)train and
-  get stuck — even surviving a full OS reboot, since the dongle's own chip
-  state doesn't reset until it loses power. `dp1-link-check.service` catches
-  some cases automatically; when it doesn't, physically unplugging the
-  dongle (both ends) for ~15-30s and reconnecting is the only known fix.
-  Repeatedly cycling suspend/resume in quick succession makes this worse —
-  avoid stress-testing sleep/wake back-to-back. Two software workarounds
-  (DPCD power-state toggle, both a 3s and 20s hold) were tried and ruled
-  out on 2026-07-09 — see
+  and after resume, the DP↔HDMI link (specifically the dongle's internal
+  HDMI 2.1 FRL protocol-converter chip) can fail to (re)train and get
+  stuck — even surviving a full OS reboot, since the dongle's own chip
+  state doesn't reset until it loses power. `dp1-link-check.service`
+  catches some cases automatically; when it doesn't, no software fix is
+  known — physically unplugging the dongle (both ends) for ~15-30s and
+  reconnecting is the only known fix. Repeatedly cycling suspend/resume in
+  quick succession makes this worse — avoid stress-testing sleep/wake
+  back-to-back. Root cause and ruled-out workarounds:
   [`docs/dp1-resume-link-investigation.md`](docs/dp1-resume-link-investigation.md).
 - **CEC can independently go stale** (logical address unregistered, message
   timeouts) even when the video link itself is fine — they're separate
   negotiation stages. `cec-toolbox`'s explicit `configure` step is more
   reliable than raw `cec-ctl` calls, but isn't 100% immune.
-- **Dock-triggered auto-suspend was attempted and abandoned, then reopened.**
-  Two USB-event-based detection heuristics were tried and both failed,
-  apparently because of continuous background USB re-enumeration
-  indistinguishable from real dock events. A later re-test (2026-07-09)
-  found zero spurious re-enumeration over 22 minutes idle and 5 minutes of
-  active Steam Input gameplay, contradicting that finding — a v3 attempt is
-  being considered. Full writeup, evidence, and status:
-  [`docs/dock-suspend-investigation.md`](docs/dock-suspend-investigation.md).
+- **Controller dock-suspend also fires if the controller powers off away
+  from the dock** (dead battery, manual power-off) — `idProduct=6013` means
+  "controller off", which docking causes but isn't the only cause of.
 
 ## Usage
 
