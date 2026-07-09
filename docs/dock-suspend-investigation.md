@@ -183,5 +183,49 @@ sensor on the dock itself, or accepting that this specific
 controller/dock pairing can't support it and using a different trigger
 (a hotkey, a Steam/Deck UI shortcut, a fixed idle timeout) instead.
 
+## Update (2026-07-09): re-tested, spurious cycling did not reproduce
+
+Prompted by a side investigation into reverse-engineering the controller's
+HID protocol (see
+[8bitdo-ultimate2-protocol](https://github.com/M0therSky/8bitdo-ultimate2-protocol)),
+the "continuous ~20s background cycling" finding above was re-examined and,
+on the same hardware, did not reproduce:
+
+**Windows USB capture (via Wireshark/USBPcap on the same dongle, moved
+temporarily to a Windows PC for protocol analysis):**
+- A 90-second capture with the controller sitting docked and untouched
+  showed only the initial ~6s connection burst, then complete silence for
+  the remaining ~84s — no spontaneous `6013⇄310B` flips.
+- A follow-up 2-minute capture covering 3 deliberate undock/redock cycles
+  showed **exactly one clean enumeration event per physical action**, PID
+  correctly reflecting state every time (`6013` docked, `310B` undocked),
+  with zero spurious transitions in between or after.
+
+**Historical Bazzite journal analysis:** re-examining `journalctl -k`
+history from the original investigation date, the only burst of rapid
+(12-27s gap) cycling found in the whole day's log lines up exactly with the
+timestamps already recorded above (the manual "docked it three times" v2
+test) — i.e. it was the deliberate test itself, not unrelated background
+noise. Every other transition that day has a gap of many minutes to hours,
+consistent with real dock/undock actions.
+
+**Live re-test on the Bazzite box:** watched `journalctl -k -f` through a
+22m36s idle-docked phase and a 5m06s active-gameplay phase (Steam Input,
+same class of scenario as the original mid-game false trigger) — **zero**
+spurious `6013⇄310B` transitions in either phase, only the expected
+undock-to-play and redock-when-done events.
+
+**Interpretation:** the original "independent of gameplay or dock state,
+cycles every ~20s at rest" conclusion does not hold up under this retest.
+Possible explanations: a kernel/driver change since the original
+investigation, or the original finding being an artifact of the `udevadm
+monitor` methodology used to observe it at the time. Either way, the
+evidence now points at the USB Product ID switch (`6013` ⇄ `310B`) being a
+reliable, low-noise dock/undock signal — worth attempting a v3 daemon,
+this time gated on the PID value itself rather than absence-duration
+debouncing (which is what v2 got wrong even when the underlying signal was
+noisy).
+
 ## See also
 [`README.md`](../README.md#known-limitations) — short summary, links here for detail.
+[8bitdo-ultimate2-protocol](https://github.com/M0therSky/8bitdo-ultimate2-protocol) — companion repo with the Windows USB capture data and methodology behind the 2026-07-09 re-test.

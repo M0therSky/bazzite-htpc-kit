@@ -27,7 +27,8 @@ own. This repo exists so they can be **reapplied with one command**
   below.
 - OS: Bazzite (`bazzite-deck-gnome` image), ostree-based — **`/usr` is
   read-only**. Everything here installs into `/usr/local` (writable, symlinked
-  to `/var/usrlocal`) and `/etc` instead.
+  to `/var/usrlocal`) and `/etc` instead. Image `bazzite-deck-gnome-43.20260420`,
+  kernel `6.17.7-ba29.fc43.x86_64`.
 
 ## What's included
 
@@ -79,11 +80,13 @@ setup (see Known limitations).
   timeouts) even when the video link itself is fine — they're separate
   negotiation stages. `cec-toolbox`'s explicit `configure` step is more
   reliable than raw `cec-ctl` calls, but isn't 100% immune.
-- **Dock-triggered auto-suspend was attempted and abandoned.** Two
-  USB-event-based detection heuristics were tried and both failed, because
-  the controller's own USB re-enumeration is indistinguishable between a
-  real dock event and an in-session mode switch triggered by games. Full
-  writeup, evidence, and untried alternatives:
+- **Dock-triggered auto-suspend was attempted and abandoned, then reopened.**
+  Two USB-event-based detection heuristics were tried and both failed,
+  apparently because of continuous background USB re-enumeration
+  indistinguishable from real dock events. A later re-test (2026-07-09)
+  found zero spurious re-enumeration over 22 minutes idle and 5 minutes of
+  active Steam Input gameplay, contradicting that finding — a v3 attempt is
+  being considered. Full writeup, evidence, and status:
   [`docs/dock-suspend-investigation.md`](docs/dock-suspend-investigation.md).
 
 ## Usage
