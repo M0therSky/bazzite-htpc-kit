@@ -1,0 +1,10 @@
+[Unit]
+Description=Check DP-1 link trained correctly after boot, retry hotplug once if not
+After=graphical.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/dp1-link-check.sh
+
+[Install]
+WantedBy=graphical.target

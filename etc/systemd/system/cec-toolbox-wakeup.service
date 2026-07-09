@@ -1,0 +1,11 @@
+[Unit]
+Description=Turn the TV on when waking up/turning on the PC
+After=suspend.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=no
+ExecStart=/usr/local/bin/cec-toolbox on
+
+[Install]
+WantedBy=multi-user.target suspend.target

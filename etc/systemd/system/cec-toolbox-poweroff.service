@@ -1,0 +1,12 @@
+[Unit]
+Description=Turn the TV off when turning off PC
+After=multi-user.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/true
+ExecStop=/usr/local/bin/cec-toolbox poweroff
+
+[Install]
+WantedBy=multi-user.target

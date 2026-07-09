@@ -1,0 +1,10 @@
+[Unit]
+Description=Delay suspend for 20 seconds to allow controller shutdown
+Before=sleep.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/delay-suspend.sh
+
+[Install]
+WantedBy=sleep.target
