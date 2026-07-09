@@ -1,0 +1,1 @@
+ACTION=="add", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="2dc8", ATTR{idProduct}=="6013", TAG+="systemd", ENV{SYSTEMD_WANTS}+="controller-dock-suspend.service"

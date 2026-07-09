@@ -1,0 +1,7 @@
+[Unit]
+Description=Suspend PC when 8BitDo Ultimate 2 controller is docked
+After=multi-user.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/controller-dock-suspend.sh

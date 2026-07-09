@@ -75,7 +75,10 @@ setup (see Known limitations).
   some cases automatically; when it doesn't, physically unplugging the
   dongle (both ends) for ~15-30s and reconnecting is the only known fix.
   Repeatedly cycling suspend/resume in quick succession makes this worse —
-  avoid stress-testing sleep/wake back-to-back.
+  avoid stress-testing sleep/wake back-to-back. Two software workarounds
+  (DPCD power-state toggle, both a 3s and 20s hold) were tried and ruled
+  out on 2026-07-09 — see
+  [`docs/dp1-resume-link-investigation.md`](docs/dp1-resume-link-investigation.md).
 - **CEC can independently go stale** (logical address unregistered, message
   timeouts) even when the video link itself is fine — they're separate
   negotiation stages. `cec-toolbox`'s explicit `configure` step is more
