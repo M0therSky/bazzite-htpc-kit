@@ -106,5 +106,93 @@ without the physical power cycle. Not worth building - checked `lsusb` and the d
 device/power path at all, only the DP connection, so there's no
 alternate software-controllable power cycle available for it either.
 
+## Update (2026-07-14): known upstream issue, chip identity, and a possible firmware fix
+
+While investigating a separate spurious-suspend bug in the v3 dock-suspend
+daemon, rapid back-to-back suspend/resume cycling (dozens of cycles over
+~20 minutes) pushed this resume-link failure from "sometimes" to "every
+single time" — consistent with the "repeatedly cycling suspend/resume in
+quick succession makes this worse" warning already in the README. This
+isn't a new failure mode, just much more frequent under stress-testing.
+
+**Related upstream reports** (same `amdgpu` PCON/FRL code path, different
+symptom):
+- [ublue-os/bazzite#4532](https://github.com/ublue-os/bazzite/issues/4532) -
+  VRR range reports `Min: 0, Max: 0` on a Ugreen DP-to-HDMI adapter (AMD RX
+  9070 XT, otherwise-identical setup to this repo's RX 9060 XT). Log line
+  `amdgpu: [drm] DP-HDMI FRL PCON supported` confirms the adapter is
+  recognized as a PCON device.
+- [ublue-os/bazzite#3634](https://github.com/ublue-os/bazzite/issues/3634) -
+  identifies the actual chip: Ugreen's DP134(85564)/DP135(85596) adapters
+  use a **Chrontel CH7218** PCON chipset. That VRR bug was traced to the
+  kernel's VRR PCON whitelist missing the CH7218's chip ID; a patch was
+  provided to add it.
+
+Neither issue is about resume/suspend specifically, and neither mentions
+needing to replug after waking - but both confirm this exact adapter's
+PCON chip is a known-flaky spot in `amdgpu`'s driver support in general,
+not something specific to this one unit.
+
+**Possible fix not yet attempted: vendor firmware update.** Chrontel
+provides an official Windows tool for the CH7218 on these exact adapter
+models (DP134/85564, DP135/85596), addressing "HDR/VRR unavailability."
+Key details:
+- Tool: `Chrontel Chip FW Update Tool.exe`, distributed by Ugreen support
+  as a `.rar` via a third-party (Mediafire) link - not independently
+  verified/scanned, comes from an unofficial-looking host despite being
+  the vendor's stated distribution channel.
+- Flashes over the **DP AUX channel** (channel options: IIC/USB/AUX/SPI,
+  select AUX) - the same raw AUX access already used in this repo's DPCD
+  toggle attempts above (`/dev/drm_dp_aux0`), just via the vendor's
+  Windows tool rather than a raw register write.
+- Target firmware: `CH7218A-IMG.G000.07.00.54`.
+- Requires: dongle connected to a Windows PC's DP output + a monitor,
+  "Only Update" (not "Update and Shut Down") when prompted, ~2-3 minutes
+  to flash, then unplug/reconnect.
+
+**Not yet done:** confirming this repo's dongle is actually a DP134/85564
+or DP135/85596 (model number not yet checked against the physical unit),
+downloading/running the third-party tool, or testing whether a firmware
+update changes the resume-retraining behavior specifically (the vendor's
+stated fix is for HDR/VRR, not resume) - it's a real fix path since it's a
+vendor tool for the confirmed chip, not another guess like the DPCD
+attempts above, but distinct from a confirmed fix for *this* symptom.
+
+**Better lead found: an upstream driver fix, not a dongle firmware fix.**
+A contributor comment on
+[ublue-os/bazzite#4532](https://github.com/ublue-os/bazzite/issues/4532)
+(aarron-lee, ~2026-07-10) reports that on the `bazzite-deck:testing`
+image, VRR now works correctly with the same Ugreen DP-to-HDMI adapter in
+gamescope-session, with CEC and HDR still working, at 120Hz 1440p - fixed
+by a kernel/driver update in the testing branch rather than a dongle
+firmware flash. (Side note from that comment, not applicable here:
+`inputplumber` had to be disabled to fix doubled controller inputs with a
+DS5 controller - a DualSense-specific issue, not expected to affect the
+8BitDo Ultimate 2 used in this repo.)
+
+This is a meaningfully lower-risk path than the vendor firmware tool: no
+third-party unsigned executable, and fully reversible (`rpm-ostree
+rollback` / rebase back to the stable image tag). Not yet tested whether
+the same driver update also fixes *this* repo's resume-retraining symptom
+specifically (the report is about VRR, not resume) - this machine is
+currently on the stable image (`bazzite-deck-gnome-43.20260420`, see
+README), not `testing`.
+
+## Update: frequency dropped sharply after fixing an unrelated bug
+
+See [`docs/spurious-suspend-investigation.md`](spurious-suspend-investigation.md)
+for the full story: Steam's own Deck-emulation idle-suspend timer was
+causing frequent extra suspend/resume cycles (roughly, every wake after a
+sleep longer than 1h30 immediately triggered another suspend). After
+fixing that, this dongle's "needs a physical unplug/replug" symptom
+stopped recurring for the user. The PCON training-failure mechanism
+documented above is still real (confirmed via kernel log, not
+hypothetical), but what looked like an inherent hardware limitation may
+have actually been mostly this bug repeatedly stress-cycling the dongle -
+consistent with the pre-existing "repeatedly cycling suspend/resume in
+quick succession makes this worse" warning already in the README. Not
+rigorously re-tested with many deliberate cycles post-fix; going on the
+user's real-world usage not recurring.
+
 ## See also
 [`README.md`](../README.md#known-limitations) — short summary.

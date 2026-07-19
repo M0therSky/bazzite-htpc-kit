@@ -80,24 +80,39 @@ before acting. Full background and validation evidence:
 
 ## Known limitations (not fixed by this repo)
 
-- **The dongle sometimes needs a manual unplug/replug.** Both on cold boot
-  and after resume, the DP↔HDMI link (specifically the dongle's internal
-  HDMI 2.1 FRL protocol-converter chip) can fail to (re)train and get
-  stuck — even surviving a full OS reboot, since the dongle's own chip
-  state doesn't reset until it loses power. `dp1-link-check.service`
-  catches some cases automatically; when it doesn't, no software fix is
-  known — physically unplugging the dongle (both ends) for ~15-30s and
-  reconnecting is the only known fix. Repeatedly cycling suspend/resume in
-  quick succession makes this worse — avoid stress-testing sleep/wake
-  back-to-back. Root cause and ruled-out workarounds:
+- **The dongle can need a manual unplug/replug**, though this dropped
+  sharply after fixing the Steam idle-suspend bug below (see that entry) —
+  a real but apparently secondary cause. On cold boot and after resume,
+  the DP↔HDMI link (specifically the dongle's internal HDMI 2.1 FRL
+  protocol-converter chip) can fail to (re)train and get stuck — even
+  surviving a full OS reboot, since the dongle's own chip state doesn't
+  reset until it loses power. `dp1-link-check.service` catches some cases
+  automatically; when it doesn't, no software fix is known — physically
+  unplugging the dongle (both ends) for ~15-30s and reconnecting is the
+  only known fix. Root cause and ruled-out workarounds:
   [`docs/dp1-resume-link-investigation.md`](docs/dp1-resume-link-investigation.md).
 - **CEC can independently go stale** (logical address unregistered, message
   timeouts) even when the video link itself is fine — they're separate
   negotiation stages. `cec-toolbox`'s explicit `configure` step is more
-  reliable than raw `cec-ctl` calls, but isn't 100% immune.
+  reliable than raw `cec-ctl` calls, but isn't 100% immune. CEC also
+  requires the DP dongle specifically — a native HDMI output on this board
+  exposes no `/dev/cec0` at all.
 - **Controller dock-suspend also fires if the controller powers off away
   from the dock** (dead battery, manual power-off) — `idProduct=6013` means
   "controller off", which docking causes but isn't the only cause of.
+
+## Fixed gotchas worth knowing about
+
+- **Steam's own idle-suspend timer caused spontaneous re-suspends shortly
+  after waking**, unrelated to anything in this repo (not a dock event,
+  not `hhd`/`inputplumber`). Steam's Big Picture/Deck UI has a "suspend
+  after 1h30 idle" power setting whose idle counter appears not to account
+  for time spent actually suspended, so any sleep longer than 1h30
+  triggered an immediate re-suspend on the next wake. Fixed by setting
+  that timer to "Never" in Steam's settings (this repo's own
+  `controller-dock-suspend.service` already covers the "I'm done"
+  auto-suspend case properly). Full investigation:
+  [`docs/spurious-suspend-investigation.md`](docs/spurious-suspend-investigation.md).
 
 ## Usage
 

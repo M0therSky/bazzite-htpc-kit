@@ -79,10 +79,19 @@ Done. Manual steps this script cannot do for you:
    idProduct 6013 means "controller off", which the dock causes but isn't
    the only cause of.
 
-4. Known hardware quirks that this repo does NOT fully fix (see README):
-   - The DP-to-HDMI dongle sometimes needs a manual physical unplug/replug
-     after boot or resume if the picture doesn't come back - this is a
-     dongle-firmware link-training issue, not a software bug. Software
-     workarounds (link retrigger, DPCD power toggle) were tried and ruled
-     out - see docs/dp1-resume-link-investigation.md.
+4. Steam setting (not something this script can set): Big Picture/Deck UI
+   -> Settings -> Power has a "suspend after idle" timer. Set it to
+   "Never" - its idle counter doesn't account for time spent actually
+   suspended, so any sleep longer than the threshold causes an immediate
+   spurious re-suspend on next wake. This repo's own dock-triggered
+   auto-suspend (step 3 above) already covers the "I'm done" case -
+   see docs/spurious-suspend-investigation.md.
+
+5. Known hardware quirks that this repo does NOT fully fix (see README):
+   - The DP-to-HDMI dongle can need a manual physical unplug/replug after
+     boot or resume if the picture doesn't come back - this dropped off
+     sharply after fixing the Steam idle-suspend issue above (step 4),
+     so do that first if you haven't. Software workarounds (link
+     retrigger, DPCD power toggle) were tried and ruled out for the
+     remaining cases - see docs/dp1-resume-link-investigation.md.
 EOF
